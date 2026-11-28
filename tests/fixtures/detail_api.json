@@ -1,0 +1,49 @@
+{
+  "response": {
+    "result": 1,
+    "resultcount": 2,
+    "publishedfiledetails": [
+      {
+        "publishedfileid": "2392709985",
+        "result": 1,
+        "creator": "76561198000000001",
+        "consumer_app_id": 108600,
+        "title": "Core Framework",
+        "description": "This mod adds a shared library for other mods. It requires nothing.",
+        "time_created": 1560000000,
+        "time_updated": 1794906112,
+        "visibility": 0,
+        "banned": false,
+        "subscriptions": 1300561,
+        "lifetime_subscriptions": 2000000,
+        "favorited": 4000,
+        "views": 900000,
+        "file_size": 2048,
+        "tags": [
+          {"tag": "Library"},
+          {"tag": "Build 42"}
+        ]
+      },
+      {
+        "publishedfileid": "2400037703",
+        "result": 1,
+        "creator": "76561198000000002",
+        "consumer_app_id": 108600,
+        "title": "Old Weapon Retexture",
+        "description": "",
+        "time_created": 1400000000,
+        "time_updated": 1400000000,
+        "visibility": 0,
+        "banned": false,
+        "subscriptions": 1200,
+        "lifetime_subscriptions": 3000,
+        "favorited": 10,
+        "views": 500,
+        "file_size": 1024,
+        "tags": [
+          {"tag": "Textures"}
+        ]
+      }
+    ]
+  }
+}
