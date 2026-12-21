@@ -49,5 +49,5 @@
 
 ### 未改动
 
-- 不重建 exe、不改已发布资产、不改 tag / 已发布附件；Release 仅更新正文说明（计划中——本轮尚未 PATCH，需先推送源码/文档并回读远端文件可见后再改正文）。
+- 不重建 exe、不改已发布资产、不改 tag / 已发布附件；Release 仅更新正文说明：已于 2026-12-21 20:57（北京时间）PATCH v1.0.0 Release 的 `body`（附件 `workshop-zh-windows-v1.0.0.zip` 12,302,308 B、SHA256 `43ac1d6c5baab3efb7b584f466f560fa13577795c0218cdd0db5e16562a50e84` 未动）。
 - `top` / `show` / `search` / `gui` 的网络取数、报告分组、规则判定等既有业务逻辑未改；上述 GUI 改动仅为提示文案。
