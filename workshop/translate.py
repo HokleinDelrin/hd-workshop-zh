@@ -30,7 +30,6 @@ CHUNK_LIMIT = 2000            # 单次请求的原文上限（字符）
 PROMPT_VERSION = "v1"         # 改提示词就改这个，缓存自然失效
 CACHE_DIR = Path("out") / "translate-cache"
 KEY_ENV = "DEEPSEEK_API_KEY"
-CREDENTIALS = Path.home() / ".dsh" / ".credentials.yaml"
 
 CJK = re.compile(r"[\u4e00-\u9fff]")
 LATIN = re.compile(r"[A-Za-z]")
@@ -58,19 +57,9 @@ class TranslateError(RuntimeError):
 
 # ---------------------------------------------------------------- 取 key
 
-def find_api_key(env_var: str = KEY_ENV, creds: Path | None = None) -> str:
-    """环境变量优先，其次 ~/.dsh/.credentials.yaml 的 refs 段。找不到返回空串。"""
-    key = (os.environ.get(env_var) or "").strip()
-    if key:
-        return key
-    path = Path(creds) if creds else CREDENTIALS
-    try:
-        text = path.read_text("utf-8", "replace")
-    except OSError:
-        return ""
-    # 只认 refs: 段里的 KEY: sk-xxx，避免把别的服务凭证当成翻译 key
-    m = re.search(rf"(?m)^\s*{re.escape(env_var)}\s*:\s*(\S+)\s*$", text)
-    return m.group(1).strip() if m else ""
+def find_api_key(env_var: str = KEY_ENV) -> str:
+    """只读用户显式设置的环境变量（不再读取任何私有凭据文件）。找不到返回空串。"""
+    return (os.environ.get(env_var) or "").strip()
 
 
 # ---------------------------------------------------------------- 分段
@@ -338,8 +327,7 @@ def translate(pid, desc, *, model: str = DEFAULT_MODEL, key: str = "",
     key = key or find_api_key()
     if not key:
         raise TranslateError(
-            "没有翻译用的 key：设环境变量 DEEPSEEK_API_KEY，"
-            f"或把它写进 {CREDENTIALS} 的 refs 段。")
+            "没有翻译用的 key：请设环境变量 DEEPSEEK_API_KEY（DeepSeek 开放平台的 key）。")
     transport = transport or _chat
 
     units = build_units([b for _i, b in translatable], indices=[i for i, _b in translatable])

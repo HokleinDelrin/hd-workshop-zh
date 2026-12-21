@@ -13,7 +13,7 @@ DEFAULTS = {
     "fallback_hotkeys": ["Ctrl+Shift+W", "Ctrl+Alt+Shift+W"],
     "width": 520,
     "height": 360,
-    "autostart": True,
+    "autostart": False,                # 默认不写开机自启；显式 autostart on 或配置 true 才尝试写
     "appid": "108600",
     "topmost": True,
     "clipboard": True,                 # 复制工坊链接就自动查（false = 退回手动粘）

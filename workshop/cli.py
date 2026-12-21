@@ -7,7 +7,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import cache, net, report, show_build, steam, summarize, translate, wish
+from . import __version__, cache, net, report, show_build, steam, summarize, translate, wish
 from .parse import extract_id
 
 DEFAULT_N = 20
@@ -403,8 +403,9 @@ def cmd_hotkey(args) -> int:
         return hotkey_mod.check(cfg)
     if getattr(args, "no_clipboard", False):
         cfg["clipboard"] = False
+    # 默认不碰开机自启：只有配置里显式 autostart=true 才尝试写；--no-autostart 强制本次不写。
     return hotkey_mod.run(cfg, show=args.show,
-                          autostart_enabled=not args.no_autostart)
+                          autostart_enabled=False if args.no_autostart else None)
 
 
 def cmd_autostart(args) -> int:
@@ -412,12 +413,16 @@ def cmd_autostart(args) -> int:
     from . import autostart as auto
     if args.action == "on":
         cmd = auto.write_autostart()
-        print(f"已写入 Run 项 {auto.VALUE_NAME}：{cmd or '(失败)'}")
+        if cmd:
+            print(f"已写入 Run 项 {auto.VALUE_NAME}：{cmd}")
+        else:
+            print("未写入：当前运行方式没有可用的自启命令。开机自启只支持源码运行"
+                  "（pythonw.exe + 仓库里的 hotkey-launcher.pyw），打包版不支持。")
     elif args.action == "off":
         print("已删除 Run 项。" if auto.remove_autostart() else "Run 项本来就没有。")
     else:
         print(f"Run 项 {auto.VALUE_NAME}：{auto.read_autostart() or '（未写）'}")
-    print(f"路径应为：{auto.build_command()}")
+    print(f"路径应为：{auto.build_command() or '（无：当前运行方式不支持源码自启）'}")
     print(f"状态：{'已自启' if auto.is_installed() else '未生效'}")
     return 0
 
@@ -439,6 +444,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m workshop",
         description="Steam 创意工坊中文速览：按订阅量看热门、按链接查单个、按关键词搜。")
+    parser.add_argument("--version", action="version", version=f"workshop-zh {__version__}")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     def add_common(p):
@@ -496,7 +502,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_hot = sub.add_parser("hotkey", help="全局热键常驻小窗（Ctrl+Alt+W 唤出 / 再按隐藏）")
     p_hot.add_argument("--show", action="store_true", help="启动就显示（默认隐藏，等热键）")
     p_hot.add_argument("--check", action="store_true", help="只验热键能否注册，不常驻")
-    p_hot.add_argument("--no-autostart", action="store_true", help="本次不写开机自启")
+    p_hot.add_argument("--no-autostart", action="store_true",
+                       help="本次不写开机自启（默认就不写；保留兼容）")
     p_hot.add_argument("--no-clipboard", action="store_true",
                        help="关掉剪贴板监听，退回「按热键 → 手动粘链接」")
     p_hot.set_defaults(func=cmd_hotkey)

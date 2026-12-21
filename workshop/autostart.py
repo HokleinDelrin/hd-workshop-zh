@@ -3,6 +3,9 @@
 要点：
 - 用 pythonw.exe，不是 python.exe —— 否则每次开机都闪一个控制台黑框。
 - Run 项没法设工作目录，所以命令指向项目根的 hotkey-launcher.pyw（自己 chdir 再 -m workshop）。
+- 只支持源码运行：打包版（sys.frozen）没有 hotkey-launcher.pyw，build_command() 返回空串，
+  write_autostart()/sync_autostart(True) 不会写入注册表，也不会覆盖或删除用户已有的 Run 项。
+- 默认不写自启（见 config.DEFAULTS["autostart"]=False）；只有用户显式 autostart on 或配置 true 才尝试写。
 """
 from __future__ import annotations
 
@@ -35,15 +38,27 @@ def quote(text: str) -> str:
 
 
 def build_command(pythonw=None, launcher=None) -> str:
-    """'C:\\...\\pythonw.exe' "C:\\...\\hotkey-launcher.pyw" —— 无控制台、路径绝对。"""
+    """'C:\\...\\pythonw.exe' "C:\\...\\hotkey-launcher.pyw" —— 无控制台、路径绝对。
+
+    打包版（sys.frozen）或默认 launcher 不存在时返回空串：没有可用的源码启动器就不生成命令。
+    显式传入 launcher 的调用（测试/手工）原样使用，不做存在性检查。
+    """
+    if launcher is None:
+        if getattr(sys, "frozen", False) or not LAUNCHER.is_file():
+            return ""
+        launcher = str(LAUNCHER)
     exe = pythonw or pythonw_path()
-    script = launcher or str(LAUNCHER)
-    return f"{quote(exe)} {quote(script)}"
+    return f"{quote(exe)} {quote(launcher)}"
 
 
 def write_autostart(command=None, key: str = RUN_KEY, name: str = VALUE_NAME) -> str:
-    """写 Run 项，返回写入的命令（非 Windows / 写失败返回空串，不抛）。"""
+    """写 Run 项，返回写入的命令（无可用命令 / 非 Windows / 写失败返回空串，不抛）。
+
+    没有可用命令时直接返回，不碰注册表（不会写空值，也不会覆盖用户已有的 Run 项）。
+    """
     cmd = command or build_command()
+    if not cmd:
+        return ""
     try:
         import winreg
     except ImportError:
@@ -87,14 +102,21 @@ def remove_autostart(key: str = RUN_KEY, name: str = VALUE_NAME) -> bool:
 
 def is_installed(command=None, key: str = RUN_KEY, name: str = VALUE_NAME) -> bool:
     current = read_autostart(key, name)
-    if not current:
+    expected = command or build_command()
+    if not current or not expected:
         return False
-    return current == (command or build_command())
+    return current == expected
 
 
 def sync_autostart(enabled: bool, key: str = RUN_KEY, name: str = VALUE_NAME) -> str:
-    """enabled 就写（顺带修路径），否则删。返回最终状态或空串。"""
+    """enabled 且有可用命令就写（顺带修路径），否则不写；enabled=False 才删。
+
+    返回写入的命令；未写入（当前运行方式不支持源码自启）或删除时返回空串。
+    """
     if enabled:
-        return write_autostart(None, key, name)
+        cmd = build_command()
+        if not cmd:
+            return ""
+        return write_autostart(cmd, key, name)
     remove_autostart(key, name)
     return ""

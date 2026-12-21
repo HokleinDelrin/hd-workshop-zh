@@ -116,7 +116,7 @@ def parse_request(text: str, *, key: str = "", chat=None, log=None) -> dict:
         except Exception as exc:                     # 网络/解析/鉴权都算「这条路没通」
             errors.append(f"{type(exc).__name__}: {str(exc)[:120]}")
     elif not key:
-        errors.append("没有 DeepSeek key（DEEPSEEK_API_KEY 未设，且 ~/.dsh/.credentials.yaml 里没读到）")
+        errors.append("没有 DeepSeek key（环境变量 DEEPSEEK_API_KEY 未设置）")
 
     local = zh2en.parse(text)
     local["source"] = "local"
@@ -614,15 +614,18 @@ def run(appid, text, *, n=5, key=None, model=None, chat=None, use_llm=True,
         page_fn=None, detail_fn=None, game=None, now=None) -> dict:
     """CLI / GUI 共用的唯一后端。返回 {ok, console, path, plan, recalled, gated}。"""
     n = max(3, min(5, int(n)))
-    key = key if key is not None else os.environ.get("STEAM_API_KEY", "")
-    plan = parse_request(text, key="" if not use_llm else (key or translate.find_api_key()),
+    # 两把 key 各走各的：Steam key 只给 recall 做在线召回；需求解析只用 DeepSeek key
+    # （translate.find_api_key() 只读环境变量 DEEPSEEK_API_KEY，绝不拿 Steam key 顶替）。
+    steam_key = key if key is not None else os.environ.get("STEAM_API_KEY", "")
+    deepseek_key = "" if not use_llm else translate.find_api_key()
+    plan = parse_request(text, key=deepseek_key,
                          chat=chat if use_llm else None, log=log)
     if not plan.get("queries"):
         return {"ok": False, "reason": "没能把需求拆成英文检索词。把需求说得更具体一点"
                                        "（要改什么、哪个系统），或配上 DEEPSEEK_API_KEY 让它来解析。",
                 "plan": plan}
 
-    recalled = recall(appid, plan, n=n, key=key, log=log, search_fn=search_fn,
+    recalled = recall(appid, plan, n=n, key=steam_key, log=log, search_fn=search_fn,
                       cache_fn=cache_fn, collection_ids=collection_ids)
     if not recalled["records"]:
         return {"ok": False, "reason": "候选池是空的：key 模式下没有命中，本地缓存也没有匹配条目。"

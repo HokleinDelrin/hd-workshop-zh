@@ -4,7 +4,7 @@
 - Ctrl+Alt+W（配置可改）唤出 / 再按一次隐藏；
 - Esc 隐藏到托盘（不是退出），失焦**不**自动隐藏，方便先复制结果；
 - 托盘图标右键 → 显示小窗 / 退出；
-- 开机自启写 HKCU Run 项（pythonw.exe + hotkey-launcher.pyw，绝对路径）。
+- 开机自启默认不写；显式启用且源码运行（pythonw.exe + hotkey-launcher.pyw 存在）才写 HKCU Run 项。
 
 实现：tkinter 画界面（主线程），RegisterHotKey + Shell_NotifyIcon 挂在自建隐藏消息窗口上
 （独立线程跑 GetMessage 循环），两者用 queue 把动作丢回主线程，避免跨线程碰 Tk。
@@ -532,7 +532,7 @@ def check(cfg) -> int:
     else:
         print("注册失败：这些组合都被别的程序占了；改 "
               "%APPDATA%\\WorkshopZh\\config.json 里的 hotkey")
-    print(f"开机自启命令：{autostart.build_command()}")
+    print(f"开机自启命令：{autostart.build_command() or '（无：当前运行方式不支持源码自启）'}")
     print(f"Run 项现值：{autostart.read_autostart() or '（未写）'}")
     return 0 if value else 4
 
@@ -541,7 +541,7 @@ def run(cfg=None, show=False, autostart_enabled=None) -> int:
     config.ensure_config()                     # 首次运行落一份可手改的配置
     cfg = cfg or config.load_config()
     if autostart_enabled is None:
-        autostart_enabled = bool(cfg.get("autostart", True))
+        autostart_enabled = bool(cfg.get("autostart", False))
 
     guard = _single_instance()
     if guard is None:
@@ -549,7 +549,8 @@ def run(cfg=None, show=False, autostart_enabled=None) -> int:
         return 0
 
     if autostart_enabled:
-        log(f"自启项：{autostart.sync_autostart(True) or '写入失败'}")
+        written = autostart.sync_autostart(True)
+        log(f"自启项：{written}" if written else "自启项：未写入（当前运行方式没有可用的自启命令）")
 
     actions: queue.Queue = queue.Queue()
     app = HotkeyApp(cfg, actions)

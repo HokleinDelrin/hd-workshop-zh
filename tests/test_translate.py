@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -163,18 +164,32 @@ class TranslateTest(unittest.TestCase):
 
     def test_no_key_raises_readable_error(self):
         with mock.patch.object(translate, "find_api_key", return_value=""):
-            with self.assertRaises(translate.TranslateError):
+            with self.assertRaises(translate.TranslateError) as caught:
                 translate.translate("3", "Needs a key.", key="", cache_dir=self.dir,
                                     transport=fake_transport([]))
+        self.assertIn("DEEPSEEK_API_KEY", str(caught.exception))
+        self.assertNotIn(".dsh", str(caught.exception))
+        self.assertNotIn("credentials", str(caught.exception).lower())
 
     def test_fenced_output_is_unwrapped(self):
         got = translate.parse_marked("```\n@@1@@\n你好\n```")
         self.assertEqual(got, {1: "你好"})
 
-    def test_key_falls_back_to_credentials_file(self):
-        creds = self.dir / "creds.yaml"
+    def test_key_comes_from_explicit_environment_variable(self):
+        with mock.patch.dict(os.environ, {"DEEPSEEK_API_KEY": "  sk-env  "}, clear=False):
+            self.assertEqual(translate.find_api_key(), "sk-env")
+
+    def test_ignores_private_credentials_file(self):
+        """不再读取 ~/.dsh/.credentials.yaml：环境变量为空时，旧凭据文件也不生效。"""
+        fake_home = self.dir / "home"
+        creds = fake_home / ".dsh" / ".credentials.yaml"
+        creds.parent.mkdir(parents=True, exist_ok=True)
         creds.write_text("refs:\n  DEEPSEEK_API_KEY: sk-from-file\n", "utf-8")
-        self.assertEqual(translate.find_api_key(creds=creds), "sk-from-file")
+        env = {k: v for k, v in os.environ.items() if k != "DEEPSEEK_API_KEY"}
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(translate.Path, "home", return_value=fake_home):
+            self.assertEqual(translate.find_api_key(), "")
+        self.assertFalse(hasattr(translate, "CREDENTIALS"))
 
 
 class RenderTest(unittest.TestCase):

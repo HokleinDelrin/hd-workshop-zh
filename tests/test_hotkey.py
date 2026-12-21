@@ -6,13 +6,16 @@
   5) 复制格式               6) 无网络时不崩
 外加：Run 项命令必须 pythonw、注册表往返（用临时键，测完删干净）
 """
+import argparse
 import json
 import queue
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from workshop import accel, autostart, config, hotkey, hotkey_view, tray, wish
+from workshop import accel, autostart, cli, config, hotkey, hotkey_view, tray, wish
 
 
 class AccelTest(unittest.TestCase):
@@ -92,7 +95,7 @@ class ConfigTest(unittest.TestCase):
         cfg = config.load_config(self.path)
         self.assertEqual(cfg["hotkey"], "Ctrl+Alt+W")
         self.assertEqual((cfg["width"], cfg["height"]), (520, 360))
-        self.assertTrue(cfg["autostart"])
+        self.assertFalse(cfg["autostart"])
 
     def test_broken_json_returns_defaults(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -297,6 +300,56 @@ class AutostartTest(unittest.TestCase):
         self.assertEqual(autostart.quote("C:\\a\\b.exe"), "C:\\a\\b.exe")
         self.assertEqual(autostart.quote("C:\\a b\\c.exe"), '"C:\\a b\\c.exe"')
         self.assertEqual(autostart.quote("C:\\项目\\c.exe"), "C:\\项目\\c.exe")
+
+    def test_build_command_empty_for_frozen_exe(self):
+        """打包版没有 hotkey-launcher.pyw：不生成（也就不会写入）坏的自启命令。"""
+        with mock.patch.object(sys, "frozen", True, create=True), \
+                mock.patch.object(sys, "executable", r"C:\App\WorkshopZh.exe"):
+            self.assertEqual(autostart.build_command(), "")
+
+    def test_build_command_empty_when_source_launcher_missing(self):
+        with tempfile.TemporaryDirectory() as td:
+            missing = Path(td) / "hotkey-launcher.pyw"
+            with mock.patch.object(autostart, "LAUNCHER", missing):
+                self.assertEqual(autostart.build_command(), "")
+
+    def test_write_autostart_refuses_empty_command(self):
+        with mock.patch.object(autostart, "build_command", return_value=""), \
+                mock.patch.object(autostart, "remove_autostart") as remove:
+            self.assertEqual(autostart.write_autostart(), "")
+            self.assertEqual(autostart.write_autostart(command=""), "")
+        remove.assert_not_called()
+
+    def test_sync_enabled_without_valid_command_does_not_touch_registry(self):
+        with mock.patch.object(autostart, "build_command", return_value=""), \
+                mock.patch.object(autostart, "write_autostart") as write, \
+                mock.patch.object(autostart, "remove_autostart") as remove:
+            self.assertEqual(autostart.sync_autostart(True, key=self.TMP_KEY), "")
+        write.assert_not_called()
+        remove.assert_not_called()
+
+    def test_is_installed_false_without_valid_expected_command(self):
+        with mock.patch.object(autostart, "read_autostart", return_value="whatever"), \
+                mock.patch.object(autostart, "build_command", return_value=""):
+            self.assertFalse(autostart.is_installed())
+
+
+class HotkeyAutostartCliTest(unittest.TestCase):
+    """普通 hotkey 启动默认不写自启；--no-autostart 强制不写；配置显式 true 才交给 run 判断。"""
+
+    def _run(self, no_autostart=False):
+        args = argparse.Namespace(check=False, show=False, no_autostart=no_autostart,
+                                  no_clipboard=False)
+        with mock.patch.object(config, "load_config", return_value=dict(config.DEFAULTS)), \
+                mock.patch.object(hotkey, "run", return_value=0) as run:
+            self.assertEqual(cli.cmd_hotkey(args), 0)
+        return run.call_args.kwargs
+
+    def test_default_does_not_force_autostart_on(self):
+        self.assertIsNone(self._run(no_autostart=False)["autostart_enabled"])
+
+    def test_no_autostart_flag_forces_off(self):
+        self.assertIs(self._run(no_autostart=True)["autostart_enabled"], False)
 
 
 if __name__ == "__main__":

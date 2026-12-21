@@ -1,5 +1,6 @@
-"""常驻小窗：把 Steam 里复制来的链接粘进去，回车就出中文三行摘要。
+"""常驻小窗：粘 Steam 链接或 ID 查单个模组，给出规则摘要 + 结论（不调用翻译）。
 
+第二行「看缓存里的热门」只读本地缓存并按关键词过滤，不联网也不使用 key；
 只用 tkinter（标准库）。窗口可置顶，方便和 Steam 并排摆着用。
 """
 from __future__ import annotations
@@ -60,7 +61,7 @@ class App:
         self.wish_entry.bind("<Return>", lambda _e: self.wish_lookup())
         ttk.Button(row3, text="许愿（Enter）", command=self.wish_lookup).pack(side="left")
 
-        self.status = tk.Label(root, text="就绪。不给 key 也能查单个模组；热门列表需要 key 或本地缓存。",
+        self.status = tk.Label(root, text="就绪。粘链接或 ID 查单个（规则摘要 + 结论，不翻译）；第二行只读本地缓存；许愿需 Steam key 或已有本地缓存。",
                                bg=BG, fg=MUTED, anchor="w")
         self.status.pack(fill="x", padx=12)
         self.out = tk.Text(root, wrap="word", font=("Microsoft YaHei UI", 10),
@@ -193,8 +194,10 @@ class App:
         self.clear()
         if not rows:
             self.write(f"appid {appid} 还没有本地缓存。\n"
-                       "先在命令行跑一次：python -m workshop top "
-                       f"{appid} --collection <合集ID>\n", "muted")
+                       "这里只读本地缓存，不会联网抓取。先在有网络时用命令行攒缓存：\n"
+                       f"  下载版：WorkshopZh.exe top {appid} --collection <合集ID>\n"
+                       f"  源码版：python -m workshop top {appid} --collection <合集ID>\n"
+                       "  （要按订阅量看全量热门需另配 STEAM_API_KEY）\n", "muted")
             self.set_status("没有缓存。")
             return
         kw = self.keyword.get().strip().lower()
