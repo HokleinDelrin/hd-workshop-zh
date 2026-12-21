@@ -16,6 +16,6 @@ class CliVersionTest(unittest.TestCase):
             [sys.executable, "-B", "-m", "workshop", "--version"],
             cwd=root, env=env, capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(proc.returncode, 0)
-        self.assertEqual(proc.stdout, "workshop-zh 1.0.0\n")
+        self.assertEqual(proc.stdout, "workshop-zh 1.0.1\n")
         self.assertEqual(proc.stderr, "")
-        self.assertEqual(__version__, "1.0.0")
+        self.assertEqual(__version__, "1.0.1")
